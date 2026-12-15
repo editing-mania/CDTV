@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Now Playing</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0d12;
+      --card: #141822;
+      --card-sub: #1b2130;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f5f8;
+      --muted: #9aa4b2;
+      --accent: #ff3b5c;
+      --accent-soft: rgba(255, 59, 92, 0.16);
+      --ok: #22c55e;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: radial-gradient(circle at top right, #1c2235 0%, var(--bg) 55%);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 28px 16px 48px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 760px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .badge.live {
+      background: var(--accent-soft);
+      border-color: rgba(255, 59, 92, 0.4);
+      color: #ffd6de;
+    }
+    .badge.live .dot {
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .badge.paused .dot { background: #f59e0b; }
+
+    .track-counter {
+      font-size: 14px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .now-grid {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .thumb-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0d1017;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .title {
+      margin: 0 0 6px;
+      font-size: clamp(20px, 3vw, 26px);
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .author {
+      margin: 0 0 14px;
+      font-size: 15px;
+      color: var(--muted);
+    }
+
+    .video-link {
+      display: inline-block;
+      font-size: 13px;
+      color: #8ab4ff;
+      text-decoration: none;
+    }
+    .video-link:hover { text-decoration: underline; }
+
+    .progress-wrap {
+      margin-top: 18px;
+    }
+
+    .bar {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ff3b5c, #ff758f);
+      border-radius: 999px;
+      transition: width 0.3s linear;
+    }
+
+    .time-row {
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sub-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .sub-card {
+      background: var(--card-sub);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+
+    .label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .next-title {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.4;
+      margin-bottom: 2px;
+    }
+
+    .next-author {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .remaining {
+      font-size: 16px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 14px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .history-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-author {
+      color: var(--muted);
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .offline {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 640px) {
+      .now-grid { grid-template-columns: 1fr; }
+      .sub-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="header">
+      <div id="statusBadge" class="badge">
+        <span class="dot"></span>
+        <span id="statusText">接続中…</span>
+      </div>
+      <div id="trackCounter" class="track-counter"></div>
+    </div>
+
+    <section id="offlineBox" class="card offline">
+      <p style="font-size: 18px; color: var(--text); margin: 0 0 8px;">配信待機中</p>
+      <p style="margin: 0;">現在再生中の楽曲はありません。</p>
+    </section>
+
+    <section id="liveBox" class="card hidden">
+      <div class="now-grid">
+        <div id="thumbWrap" class="thumb-wrap">
+          <img id="thumbImg" class="hidden" alt="" />
+          <span id="thumbFallback">NO IMAGE</span>
+        </div>
+        <div>
+          <h1 id="songTitle" class="title">--</h1>
+          <p id="songAuthor" class="author"></p>
+          <a id="videoLink" class="video-link hidden" target="_blank" rel="noopener noreferrer">YouTube で開く ↗</a>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="bar"><div id="barFill" class="bar-fill"></div></div>
+        <div class="time-row">
+          <span id="elapsedText">0:00</span>
+          <span id="remainingText">--</span>
+        </div>
+      </div>
+    </section>
+
+    <div id="subBox" class="sub-grid hidden">
+      <div class="sub-card">
+        <div id="nextLabel" class="label">次の曲</div>
+        <div id="nextTitle" class="next-title">--</div>
+        <div id="nextAuthor" class="next-author"></div>
+      </div>
+      <div class="sub-card">
+        <div class="label">プレイリスト残り</div>
+        <div id="listRemaining" class="remaining">--</div>
+      </div>
+    </div>
+
+    <section id="historyBox" class="card hidden">
+      <div class="label" style="margin-bottom: 10px;">最近流れた曲</div>
+      <ul id="historyList" class="history-list"></ul>
+    </section>
+  </main>
+
+  <script>
+    const els = {
+      statusBadge: document.getElementById("statusBadge"),
+      statusText: document.getElementById("statusText"),
+      trackCounter: document.getElementById("trackCounter"),
+      offlineBox: document.getElementById("offlineBox"),
+      liveBox: document.getElementById("liveBox"),
+      subBox: document.getElementById("subBox"),
+      historyBox: document.getElementById("historyBox"),
+      thumbImg: document.getElementById("thumbImg"),
+      thumbFallback: document.getElementById("thumbFallback"),
+      songTitle: document.getElementById("songTitle"),
+      songAuthor: document.getElementById("songAuthor"),
+      videoLink: document.getElementById("videoLink"),
+      barFill: document.getElementById("barFill"),
+      elapsedText: document.getElementById("elapsedText"),
+      remainingText: document.getElementById("remainingText"),
+      nextLabel: document.getElementById("nextLabel"),
+      nextTitle: document.getElementById("nextTitle"),
+      nextAuthor: document.getElementById("nextAuthor"),
+      listRemaining: document.getElementById("listRemaining"),
+      historyList: document.getElementById("historyList"),
+    };
+
+    let latestState = null;
+    let lastFetchedAt = 0;
+
+    function formatClock(totalSeconds) {
+      const sec = Math.max(0, Math.floor(totalSeconds));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      const tail = s < 10 ? "0" + s : String(s);
+      if (h === 0) return m + ":" + tail;
+      return h + ":" + (m < 10 ? "0" + m : m) + ":" + tail;
+    }
+
+    function renderProgress() {
+      if (!latestState || latestState.status === "offline") return;
+      const duration = latestState.duration || 0;
+      let current = latestState.current || 0;
+      if (latestState.isPlaying) {
+        current += (Date.now() - lastFetchedAt) / 1000;
+      }
+      if (duration > 0) {
+        current = Math.min(current, duration);
+        const pct = Math.min(100, Math.max(0, (current / duration) * 100));
+        els.barFill.style.width = pct.toFixed(2) + "%";
+        els.elapsedText.textContent = formatClock(current);
+        els.remainingText.textContent = "-" + formatClock(duration - current);
+      } else {
+        els.barFill.style.width = "0%";
+        els.elapsedText.textContent = "0:00";
+        els.remainingText.textContent = "--";
+      }
+    }
+
+    function render(data) {
+      latestState = data;
+      lastFetchedAt = Date.now();
+
+      const isOffline = !data || data.status === "offline" || !data.title;
+      els.offlineBox.classList.toggle("hidden", !isOffline);
+      els.liveBox.classList.toggle("hidden", isOffline);
+      els.subBox.classList.toggle("hidden", isOffline);
+
+      if (isOffline) {
+        els.statusBadge.className = "badge";
+        els.statusText.textContent = "OFFLINE";
+        els.trackCounter.textContent = "";
+        els.historyBox.classList.add("hidden");
+        return;
+      }
+
+      if (data.isPlaying) {
+        els.statusBadge.className = "badge live";
+        els.statusText.textContent = "NOW PLAYING";
+      } else {
+        els.statusBadge.className = "badge paused";
+        els.statusText.textContent = "PAUSED";
+      }
+
+      els.trackCounter.textContent = data.total > 0 ? `No.${data.number} / 全${data.total}本` : "";
+      els.songTitle.textContent = data.title || "--";
+      els.songAuthor.textContent = data.author || "";
+
+      if (data.videoId) {
+        const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(data.videoId)}/hqdefault.jpg`;
+        if (els.thumbImg.src !== thumbUrl) {
+          els.thumbImg.src = thumbUrl;
+        }
+        els.thumbImg.classList.remove("hidden");
+        els.thumbFallback.classList.add("hidden");
+        els.videoLink.href = `https://www.youtube.com/watch?v=${encodeURIComponent(data.videoId)}`;
+        els.videoLink.classList.remove("hidden");
+      } else {
+        els.thumbImg.classList.add("hidden");
+        els.thumbImg.removeAttribute("src");
+        els.thumbFallback.classList.remove("hidden");
+        els.videoLink.classList.add("hidden");
+      }
+
+      els.nextLabel.textContent = data.nextNumber > 0 ? `次の曲 No.${data.nextNumber}` : "次の曲";
+      els.nextTitle.textContent = data.nextTitle || "--";
+      els.nextAuthor.textContent = data.nextAuthor || "";
+      els.listRemaining.textContent = data.listRemaining || "--";
+
+      const history = Array.isArray(data.history) ? data.history : [];
+      if (history.length > 0) {
+        els.historyList.replaceChildren();
+        for (const item of history) {
+          const li = document.createElement("li");
+          li.className = "history-item";
+          const titleSpan = document.createElement("span");
+          titleSpan.className = "history-title";
+          titleSpan.textContent = item.title || "";
+          const authorSpan = document.createElement("span");
+          authorSpan.className = "history-author";
+          authorSpan.textContent = item.author || "";
+          li.append(titleSpan, authorSpan);
+          els.historyList.appendChild(li);
+        }
+        els.historyBox.classList.remove("hidden");
+      } else {
+        els.historyBox.classList.add("hidden");
+      }
+
+      renderProgress();
+    }
+
+    async function fetchState() {
+      try {
+        const res = await fetch("/api/now-playing", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        render(data);
+      } catch {
+        // 一時的な通信エラー時は前回の表示を維持
+      }
+    }
+
+    els.thumbImg.addEventListener("error", () => {
+      els.thumbImg.classList.add("hidden");
+      els.thumbFallback.classList.remove("hidden");
+    });
+
+    fetchState();
+    setInterval(fetchState, 5000);
+    setInterval(renderProgress, 1000);
+  </script>
+</body>
+</html>
