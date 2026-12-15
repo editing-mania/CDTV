@@ -1,13 +1,14 @@
-const KV_KEY = "current";
-const TTL_SECONDS = 60 * 60 * 12; // アプリ異常終了時も12時間で自動的にオフライン表示へ戻る
+const KV_KEY = 'current';
 
-function jsonResponse(data, status = 200) {
-  return new Response(JSON.stringify(data), {
+function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), {
     status,
     headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "Access-Control-Allow-Origin": "*",
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     },
   });
 }
@@ -16,76 +17,87 @@ export async function onRequestOptions() {
   return new Response(null, {
     status: 204,
     headers: {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     },
   });
 }
 
 export async function onRequestGet({ env }) {
   if (!env.NOW_PLAYING_KV) {
-    return jsonResponse({ error: "KV binding NOW_PLAYING_KV is not configured" }, 500);
+    return jsonResponse({ error: 'NOW_PLAYING_KV binding is missing' }, 500);
   }
-
-  const raw = await env.NOW_PLAYING_KV.get(KV_KEY);
-  if (!raw) {
-    return jsonResponse({ status: "offline" });
+  const data = await env.NOW_PLAYING_KV.get(KV_KEY, 'json');
+  if (!data) {
+    return jsonResponse({
+      isActive: false,
+      isPlaying: false,
+      title: '',
+      author: '',
+      number: 0,
+      total: 0,
+      playable: 0,
+      elapsed: 0,
+      duration: 0,
+      nextNumber: 0,
+      nextTitle: '--',
+      nextAuthor: '',
+      listRemaining: '--',
+      updatedAt: 0,
+    });
   }
-
-  return new Response(raw, {
-    status: 200,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "Access-Control-Allow-Origin": "*",
-    },
-  });
+  return jsonResponse(data);
 }
 
 export async function onRequestPost({ request, env }) {
   if (!env.NOW_PLAYING_KV) {
-    return jsonResponse({ error: "KV binding NOW_PLAYING_KV is not configured" }, 500);
+    return jsonResponse({ error: 'NOW_PLAYING_KV binding is missing' }, 500);
+  }
+  if (!env.API_SECRET) {
+    return jsonResponse({ error: 'API_SECRET is not configured' }, 500);
   }
 
-  const expectedToken = env.PUBLISH_TOKEN;
-  if (!expectedToken) {
-    return jsonResponse({ error: "PUBLISH_TOKEN is not configured" }, 500);
-  }
-
-  const authHeader = request.headers.get("Authorization") || "";
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-  if (!token || token !== expectedToken) {
-    return jsonResponse({ error: "Unauthorized" }, 401);
+  const auth = request.headers.get('Authorization') || '';
+  if (auth !== `Bearer ${env.API_SECRET}`) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
   }
 
   let body;
   try {
-    body = await request.json();
+    const text = await request.text();
+    if (text.length > 16384) {
+      return jsonResponse({ error: 'Payload too large' }, 413);
+    }
+    body = JSON.parse(text);
   } catch {
-    return jsonResponse({ error: "Invalid JSON" }, 400);
+    return jsonResponse({ error: 'Invalid JSON' }, 400);
+  }
+
+  if (!body || typeof body !== 'object') {
+    return jsonResponse({ error: 'Invalid payload' }, 400);
   }
 
   const payload = {
-    status: typeof body.status === "string" ? body.status : "offline",
-    title: typeof body.title === "string" ? body.title : "",
-    author: typeof body.author === "string" ? body.author : "",
-    videoId: typeof body.videoId === "string" ? body.videoId : "",
+    isActive: Boolean(body.isActive),
     isPlaying: Boolean(body.isPlaying),
-    current: Number.isFinite(body.current) ? Math.max(0, body.current) : 0,
-    duration: Number.isFinite(body.duration) ? Math.max(0, body.duration) : 0,
-    number: Number.isInteger(body.number) ? body.number : 0,
-    total: Number.isInteger(body.total) ? body.total : 0,
-    nextNumber: Number.isInteger(body.nextNumber) ? body.nextNumber : 0,
-    nextTitle: typeof body.nextTitle === "string" ? body.nextTitle : "",
-    nextAuthor: typeof body.nextAuthor === "string" ? body.nextAuthor : "",
-    listRemaining: typeof body.listRemaining === "string" ? body.listRemaining : "--",
-    history: Array.isArray(body.history) ? body.history.slice(0, 10) : [],
-    serverUpdatedAt: Date.now(),
+    title: String(body.title ?? ''),
+    author: String(body.author ?? ''),
+    number: Number(body.number ?? 0),
+    total: Number(body.total ?? 0),
+    playable: Number(body.playable ?? 0),
+    elapsed: Number(body.elapsed ?? 0),
+    duration: Number(body.duration ?? 0),
+    nextNumber: Number(body.nextNumber ?? 0),
+    nextTitle: String(body.nextTitle ?? '--'),
+    nextAuthor: String(body.nextAuthor ?? ''),
+    listRemaining: String(body.listRemaining ?? '--'),
+    updatedAt: Date.now(),
   };
 
+  // 6時間更新がなければ自動でオフラインに戻るように TTL を設定
   await env.NOW_PLAYING_KV.put(KV_KEY, JSON.stringify(payload), {
-    expirationTtl: TTL_SECONDS,
+    expirationTtl: 60 * 60 * 6,
   });
 
   return jsonResponse({ ok: true });
