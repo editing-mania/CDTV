@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>番組表 - MY STATION</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="logo">MY STATION</a>
+      <nav class="nav">
+        <a href="index.html">ホーム</a>
+        <a href="schedule.html" class="active">番組表</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section container">
+    <h1>番組表</h1>
+    <p class="lead">曜日を選択して放送スケジュールを確認できます。</p>
+
+    <!-- 曜日切り替えボタン -->
+    <div class="day-tabs" id="day-tabs">
+      <button class="tab-btn active" data-day="mon">月</button>
+      <button class="tab-btn" data-day="tue">火</button>
+      <button class="tab-btn" data-day="wed">水</button>
+      <button class="tab-btn" data-day="thu">木</button>
+      <button class="tab-btn" data-day="fri">金</button>
+      <button class="tab-btn" data-day="sat">土</button>
+      <button class="tab-btn" data-day="sun">日</button>
+    </div>
+
+    <!-- 番組表表示エリア（script.jsで生成） -->
+    <div class="schedule-list" id="schedule-list"></div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>&copy; 2025 MY STATION</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
